@@ -1,0 +1,30 @@
+# Pendientes
+
+## Prioridad alta (antes de febrero de 2027)
+- **Viaje a Japón (feb 2027, ~3 semanas, sin PC):** la firma gratuita del iPad caduca cada 7 días y no se podrá
+  renovar con iloader. Opciones: PWA a pantalla completa (resuelve las barras del navegador), cuenta de
+  desarrollador de pago (firma de 1 año), arreglar SideStore (-80045). Comprobar también el acceso a los servidores
+  desde Japón (Tailscale). Ver memoria `ios-japan-trip`.
+
+## Tareas a medias / por verificar
+- **Modo tele:** sin probar en una tele real. El Fire TV Stick usa Vega OS, sin APK.
+- **Modo mando:** la sensibilidad del trackpad (`remote_screen.dart`, ganancia 1.6) pendiente de ajuste fino si el
+  usuario lo pide.
+- **Revisado y siguiente / pastillas de idioma y TM:** probado en la biblioteca pública; la privada está oculta en
+  la app durante las pruebas, así que su comportamiento real lo ha visto el usuario (ya revisó todos los autores).
+- Tras actualizar la imagen de KofuSync hay que hacer `docker compose pull && up -d` (v6 para tags).
+- Nombre de carpeta sugerido en la biblioteca pública sale del nombre de fichero («Unknown_Chapter»): aceptado.
+
+## Ideas / opciones comentadas
+- Versión web/PWA de KofuReader (también ayudaría en el iPad).
+- Dispositivo Android/Google TV para un modo tele real.
+- Notificaciones de capítulos nuevos: el usuario NO las quiere.
+
+## Cosas que el usuario NO quiere
+Zonas táctiles, filtro nocturno automático, zoom de TV, TTS, novelas en la tele, metadatos más ricos, memoria
+aleatoria, widget Android, exportar/importar.
+
+## Restricciones permanentes
+Commit/push/publicar solo con OK explícito; no commitear `android-firma/` ni `kofusync/.env`; no renombrar
+ficheros de la biblioteca; no reactivar la importación de ComicInfo en Komga; no cambiar `ProductName` de Windows;
+carpeta antigua `com.kofu\kofu_reader` es un resto (una descarga de prueba), se puede borrar.
