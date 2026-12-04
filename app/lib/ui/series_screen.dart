@@ -179,10 +179,10 @@ class _SeriesScreenState extends State<SeriesScreen> {
                 _enqueue(books);
               },
             ),
-            if (unread.isNotEmpty && unread.length != books.length)
+            if (unread.isNotEmpty)
               ListTile(
                 leading: const Icon(Icons.download_for_offline_outlined),
-                title: Text('Descargar sin leer (${unread.length})'),
+                title: Text('Descargar sin leer y empezados (${unread.length})'),
                 onTap: () {
                   Navigator.pop(ctx);
                   _enqueue(unread);
@@ -498,13 +498,10 @@ class _SeriesScreenState extends State<SeriesScreen> {
                   itemCount: members.length,
                   itemBuilder: (_, i) {
                     final b = members[i];
-                    final cover = state.downloads.isDownloaded(_sourceId, b.id)
-                        ? state.downloads.coverFile(_sourceId, b.id)
-                        : null;
                     return CoverCard(
                       imageUrl: client.bookThumbnailUrl(b.id),
                       headers: client.authHeaders,
-                      image: cover == null ? null : FileImage(cover),
+                      image: state.downloads.coverImage(_sourceId, b.id),
                       title: b.title,
                       selected: b.id == current,
                       badge: b.id == current ? 'Portada' : null,
@@ -528,8 +525,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
   ({String url, ImageProvider? image}) _groupCover(AppState state, ChapterGroup g) {
     final client = state.client(_sourceId);
     final id = g.coverIn(_membersOf(g).map((b) => b.id).toList()) ?? '';
-    final file = state.downloads.isDownloaded(_sourceId, id) ? state.downloads.coverFile(_sourceId, id) : null;
-    return (url: client.bookThumbnailUrl(id), image: file == null ? null : FileImage(file));
+    return (url: client.bookThumbnailUrl(id), image: state.downloads.coverImage(_sourceId, id));
   }
 
   /// Se lee siguiendo su apartado: de un capítulo se pasa al siguiente capítulo
@@ -1132,11 +1128,10 @@ class _SeriesScreenState extends State<SeriesScreen> {
           }
           final b = item as KomgaBook;
           final downloaded = state.downloads.isDownloaded(_sourceId, b.id);
-          final cover = downloaded ? state.downloads.coverFile(_sourceId, b.id) : null;
           return CoverCard(
             imageUrl: client.bookThumbnailUrl(b.id),
             headers: client.authHeaders,
-            image: cover == null ? null : FileImage(cover),
+            image: downloaded ? state.downloads.coverImage(_sourceId, b.id) : null,
             downloaded: downloaded,
             downloadProgress: state.downloads.progressOf(_sourceId, b.id),
             title: b.title,

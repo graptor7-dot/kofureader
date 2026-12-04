@@ -193,7 +193,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
   /// Página a tamaño original (de disco o de Komga).
   ImageProvider _source(int page, [_Segment? segment]) {
     final local = segment == null ? _local : segment.local;
-    if (local != null) return FileImage(AppScope.read(context).downloads.pageFile(local, page));
+    if (local != null) return AppScope.read(context).downloads.pageImage(local, page);
     final book = segment == null ? _book : widget.books[segment.index];
     return NetworkImage(_client.pageUrl(book.id, page), headers: _client.authHeaders);
   }

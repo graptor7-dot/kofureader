@@ -1,6 +1,13 @@
 {{flutter_js}}
 {{flutter_build_config}}
 
+// Guarda la app en el iPad para abrirla sin conexión (solo con HTTPS; ver kofu_sw.js).
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  navigator.serviceWorker.register('kofu_sw.js').catch(function (e) {
+    console.warn('Service worker no registrado', e);
+  });
+}
+
 // Arranque de KofuReader web: quita la pantalla de carga cuando la app ya se ve.
 (function () {
   const splash = document.getElementById('splash');

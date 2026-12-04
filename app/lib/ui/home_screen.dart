@@ -575,7 +575,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 if (DownloadManager.supported)
                   _Shortcut(
                     icon: Icons.download_for_offline_rounded,
-                    label: 'Descargas',
+                    // Mientras descarga, el atajo lo indica (se ve desde la portada de la app).
+                    label: AppScope.of(context).downloads.busy
+                        ? 'Bajando ${AppScope.of(context).downloads.queuedCount}'
+                        : 'Descargas',
                     color: Kofu.read,
                     onTap: () => go(const DownloadsScreen()),
                   ),

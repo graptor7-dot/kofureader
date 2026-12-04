@@ -11,8 +11,8 @@
     la crea el usuario) probando también el resto de servicios autoalojados.
   - Datos en Japón: el iPad parece Wi‑Fi (Tailscale lo llama `ipad161` ≈ iPad16,1) → sin eSIM; opciones: compartir
     datos del móvil (SIM japonesa ya comprada) o pocket wifi.
-  Mejoras posibles: caché offline del arranque (service worker, requiere HTTPS), modo mando en web (token por
-  query en el WebSocket).
+  Descargas web y arranque sin conexión: hechos (dic 2026); falta probar en el iPad en modo avión.
+  Mejoras posibles: descargas de novelas en web, modo mando en web (token por query en el WebSocket).
 
 ## Tareas a medias / por verificar
 - **Modo tele:** sin probar en una tele real. El Fire TV Stick usa Vega OS, sin APK.

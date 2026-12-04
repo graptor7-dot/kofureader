@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../data/app_scope.dart';
@@ -176,7 +177,8 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                 ),
               ),
             SliverToBoxAdapter(child: _Summary(downloads: downloads)),
-            if (all.isEmpty && novels.isEmpty)
+            if (downloads.active.isNotEmpty) SliverToBoxAdapter(child: _Active(downloads: downloads)),
+            if (all.isEmpty && novels.isEmpty && downloads.active.isEmpty)
               const SliverFillRemaining(
                 hasScrollBody: false,
                 child: Center(
@@ -295,12 +297,11 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
           itemCount: books.length,
           itemBuilder: (context, i) {
             final b = books[i];
-            final cover = state.downloads.coverFile(b.sourceId, b.bookId);
             final p = state.downloads.pendingProgress(b.sourceId, b.bookId);
             return CoverCard(
               imageUrl: '',
               headers: const {},
-              image: cover == null ? null : FileImage(cover),
+              image: state.downloads.coverImage(b.sourceId, b.bookId),
               title: b.title,
               subtitle: '${b.pages.length} págs. · ${formatBytes(b.sizeBytes)}',
               read: p?.completed ?? false,
@@ -319,6 +320,97 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
   }
 }
 
+/// Descargas en curso y en cola, con su progreso.
+class _Active extends StatelessWidget {
+  final DownloadManager downloads;
+
+  const _Active({required this.downloads});
+
+  @override
+  Widget build(BuildContext context) {
+    final active = downloads.active;
+    const maxShown = 30;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: Container(
+        decoration: BoxDecoration(
+          color: Kofu.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Kofu.outline),
+        ),
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
+              child: Text('Descargando', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+            ),
+            for (final (i, a) in active.take(maxShown).indexed)
+              ListTile(
+                dense: true,
+                leading: SizedBox.square(
+                  dimension: 26,
+                  child: CircularProgressIndicator(
+                    value: i == 0 && a.progress > 0 ? a.progress : (i == 0 ? null : 0),
+                    strokeWidth: 3,
+                    backgroundColor: Kofu.surfaceHigh,
+                  ),
+                ),
+                title: Text(a.book.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: Text(
+                  i == 0
+                      ? '${a.book.seriesTitle} · ${(a.progress * 100).round()} %'
+                      : '${a.book.seriesTitle} · en cola',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Kofu.muted),
+                ),
+                trailing: IconButton(
+                  tooltip: 'Cancelar',
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: () => downloads.cancel(a.sourceId, a.book.id),
+                ),
+              ),
+            if (active.length > maxShown)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                child: Text('y ${active.length - maxShown} más en cola', style: const TextStyle(color: Kofu.muted)),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Espacio que el navegador deja usar a la app (solo web).
+class _WebStorage extends StatelessWidget {
+  final DownloadManager downloads;
+
+  const _WebStorage({required this.downloads});
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder(
+      // Se vuelve a pedir cuando cambian las descargas.
+      key: ValueKey(downloads.totalBytes),
+      future: downloads.webStorage(),
+      builder: (context, snap) {
+        final s = snap.data;
+        if (s == null) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+          child: Text(
+            'Libre para descargas en este iPad: ${formatBytes((s.quota - s.usage).clamp(0, s.quota))}',
+            style: const TextStyle(color: Kofu.muted, fontSize: 12),
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _Summary extends StatelessWidget {
   final DownloadManager downloads;
 
@@ -327,7 +419,7 @@ class _Summary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final queued = downloads.queuedCount;
-    return Padding(
+    final row = Padding(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
       child: Row(
         children: [
@@ -340,10 +432,18 @@ class _Summary extends StatelessWidget {
             const SizedBox.square(dimension: 14, child: CircularProgressIndicator(strokeWidth: 2)),
             const SizedBox(width: 8),
             Text('$queued en cola', style: const TextStyle(fontWeight: FontWeight.w600)),
-            TextButton(onPressed: downloads.cancelAll, child: const Text('Cancelar')),
+            TextButton(onPressed: downloads.cancelAll, child: const Text('Cancelar todo')),
           ],
         ],
       ),
+    );
+    if (!kIsWeb) return row;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        row,
+        _WebStorage(downloads: downloads),
+      ],
     );
   }
 }

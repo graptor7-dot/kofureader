@@ -37,7 +37,11 @@ class Updater extends ChangeNotifier {
   String? error;
 
   Future<void> init() async {
-    currentVersion = (await PackageInfo.fromPlatform()).version;
+    try {
+      currentVersion = (await PackageInfo.fromPlatform()).version;
+    } catch (_) {
+      // Web sin conexión: la versión no es imprescindible para arrancar.
+    }
   }
 
   bool get canInstallInApp => isAndroid || isWindows;

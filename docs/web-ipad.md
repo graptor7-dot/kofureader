@@ -29,6 +29,29 @@ KofuSync (NAS, puerto 49200) ── sirve la app web ( / )
   la imagen en `/web`. Se lanza en cada push a `main` que toque `app/` o `kofusync/`, y en cada tag `v*`.
   - En el repositorio, `kofusync/web` solo tiene `.gitkeep`.
 
+## Sin conexión y descargas (solo con HTTPS)
+- `web/kofu_sw.js` (service worker, se registra en `flutter_bootstrap.js` si `isSecureContext`):
+  - App: red primero (4 s hasta cabeceras) y si no, la copia `kofu-shell-vN`. La clave ignora la query
+    (`version.json?cachebuster=…`; si no, sin conexión `PackageInfo` fallaba y la app se quedaba en blanco).
+    Sin copia previa espera a la red. Al cambiar la estrategia, subir `SHELL` a `-v(N+1)`.
+  - Fuentes de Google: caché la primera vez.
+  - `/komga?u=…`: si está en la caché `kofu-dl` se sirve de ahí; si no, red.
+- `web/kofu_cache.js` (`window.kofuCache`): put/remove/clear/estimate/persist sobre `kofu-dl`;
+  Dart lo usa vía `lib/platform/web_cache*.dart` (`dart:js_interop`, import condicional).
+- `DownloadManager` en web: páginas y portada a `kofu-dl` con su URL del proxy; índice (`DownloadedBook` con
+  `pageFiles` = URLs y `coverUrl`) en el almacenamiento del navegador (`downloads_web`). `pageImage()` /
+  `coverImage()` devuelven `NetworkImage` (lo sirve el service worker) o `FileImage` en nativo.
+- Por http (sin contexto seguro) no hay caché ni service worker: `DownloadManager.supported` es false y se ocultan.
+- Pantalla Descargas: sección «Descargando» con progreso y cancelar; en web, «Libre para descargas en este iPad»
+  (`navigator.storage.estimate`). Inicio: el atajo dice «Bajando N» mientras descarga. Serie ⬇: «Descargar todos» y
+  «Descargar sin leer y empezados».
+- Espacio real (NAS, dic 2026): manga privado mediana 14 MB/capítulo (media 25, p90 53); manhwa mediana 8 MB
+  (media 10, p90 20). Safari deja a las apps de pantalla de inicio una parte grande del disco libre.
+- Si se borra el icono de la pantalla de inicio, se borran también las descargas.
+- Probado (PC, Edge sin cabeza + Komga falso): descargar 3 capítulos, apagar servidores, recargar → la app abre,
+  Descargas muestra portadas y el lector abre las páginas. Falta probarlo en el iPad en modo avión.
+- El navegador integrado de Claude no admite service workers: probar con Edge/Chrome (`--headless` + CDP).
+
 ## Archivos clave
 - `app/lib/platform/plat.dart`
   - `isWeb`, `isWindows`, `isIOS`… sin tocar `dart:io` en la web.
@@ -51,10 +74,11 @@ KofuSync (NAS, puerto 49200) ── sirve la app web ( / )
 | Función | Web |
 |---|---|
 | Leer manga, manhwa y novelas, listas, favoritos, sync, Top 10, tags, historial, estadísticas | Igual |
-| Descargas para leer sin conexión (manga y novelas) | **No** (botones ocultos) |
+| Descargas para leer sin conexión (manga/manhwa) | **Sí, con HTTPS** (caché del navegador; ver abajo) |
+| Descargas de novelas | No (botón oculto en la web) |
 | Modo mando y enviar a la tele | **No**: los WebSocket del navegador no pueden mandar la cabecera de auth |
 | Actualizador | No hace falta: al abrir la app se carga la última versión |
-| Abrir sin Tailscale ni conexión | **No abre**: muestra un aviso |
+| Abrir sin Tailscale ni conexión | **Sí, con HTTPS** (service worker): Descargas y lector funcionan; lo demás da «sin conexión» |
 | Memoria de imágenes | Caché de 160 MB, en vez de 400, para no saturar Safari |
 
 ## Puesta en marcha (lo que tiene que hacer el usuario)

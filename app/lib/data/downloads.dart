@@ -3,11 +3,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../komga/komga_client.dart';
 import '../komga/models.dart';
+import '../platform/web_cache.dart';
 
 /// Un libro guardado en el dispositivo para leer sin conexión.
 class DownloadedBook {
@@ -20,7 +22,8 @@ class DownloadedBook {
   final String title;
   final String number;
   final List<KomgaPageInfo> pages;
-  final Map<int, String> pageFiles; // nº de página -> nombre de fichero
+  final Map<int, String> pageFiles; // nº de página -> nombre de fichero (en la web, la URL guardada)
+  final String? coverUrl; // solo web: URL de la portada guardada
   final int sizeBytes;
   final int downloadedAt;
 
@@ -37,6 +40,7 @@ class DownloadedBook {
     required this.pageFiles,
     required this.sizeBytes,
     required this.downloadedAt,
+    this.coverUrl,
   });
 
   String get key => DownloadManager.keyOf(sourceId, bookId);
@@ -67,6 +71,7 @@ class DownloadedBook {
     ],
     'sizeBytes': sizeBytes,
     'downloadedAt': downloadedAt,
+    if (coverUrl != null) 'coverUrl': coverUrl,
   };
 
   factory DownloadedBook.fromJson(Map<String, dynamic> j) {
@@ -84,6 +89,7 @@ class DownloadedBook {
       pageFiles: {for (final p in pages) p['number'] as int: p['file'] as String},
       sizeBytes: j['sizeBytes'] as int? ?? 0,
       downloadedAt: j['downloadedAt'] as int? ?? 0,
+      coverUrl: j['coverUrl'] as String?,
     );
   }
 }
@@ -117,14 +123,26 @@ class DownloadManager extends ChangeNotifier {
 
   static String keyOf(String sourceId, String bookId) => '$sourceId|$bookId';
 
-  /// En la web no hay descargas a disco (se lee siempre del servidor).
-  static bool get supported => !kIsWeb;
+  /// En la web se descarga a la caché del navegador, que solo existe con HTTPS
+  /// (ver `docs/web-ipad.md`); por http no hay descargas.
+  static bool get supported => !kIsWeb || WebCache.available;
+
+  static const _webIndexKey = 'downloads_web';
 
   Future<void> init() async {
-    if (!supported) {
-      // Web: el progreso pendiente se guarda en el navegador.
-      final raw = (await SharedPreferences.getInstance()).getString(_webPendingKey);
+    if (kIsWeb) {
+      // Web: el índice de descargas y el progreso pendiente van al almacenamiento del navegador;
+      // las páginas, a la caché "kofu-dl" (las sirve el service worker sin conexión).
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_webPendingKey);
       if (raw != null) _readPending(raw);
+      try {
+        for (final j in (jsonDecode(prefs.getString(_webIndexKey) ?? '[]') as List)) {
+          final b = DownloadedBook.fromJson(j as Map<String, dynamic>);
+          _done[b.key] = b;
+        }
+      } catch (_) {}
+      if (supported && _done.isNotEmpty) unawaited(WebCache.persist());
       return;
     }
     final support = await getApplicationSupportDirectory();
@@ -175,6 +193,13 @@ class DownloadManager extends ChangeNotifier {
 
   List<DownloadedBook> get all => _done.values.toList();
 
+  /// Lo que se está descargando (primero el actual) y lo que espera en cola.
+  List<({String sourceId, KomgaBook book, double progress})> get active => [
+    if (_current case final j?)
+      (sourceId: j.client.source.id, book: j.book, progress: _progress[keyOf(j.client.source.id, j.book.id)] ?? 0),
+    for (final j in _queue) (sourceId: j.client.source.id, book: j.book, progress: 0.0),
+  ];
+
   List<DownloadedBook> ofSeries(String sourceId, String seriesId) =>
       _done.values.where((b) => b.sourceId == sourceId && b.seriesId == seriesId).toList()..sort((a, b) {
         final na = double.tryParse(a.number), nb = double.tryParse(b.number);
@@ -182,6 +207,24 @@ class DownloadManager extends ChangeNotifier {
       });
 
   int get totalBytes => _done.values.fold(0, (a, b) => a + b.sizeBytes);
+
+  /// Imagen de una página descargada (fichero en nativo; copia guardada en la web).
+  ImageProvider pageImage(DownloadedBook b, int page) =>
+      kIsWeb ? NetworkImage(b.pageFiles[page]!) : FileImage(pageFile(b, page));
+
+  /// Portada de un libro descargado, o null.
+  ImageProvider? coverImage(String sourceId, String bookId) {
+    if (!isDownloaded(sourceId, bookId)) return null;
+    if (kIsWeb) {
+      final url = downloaded(sourceId, bookId)?.coverUrl;
+      return url == null ? null : NetworkImage(url);
+    }
+    final f = coverFile(sourceId, bookId);
+    return f == null ? null : FileImage(f);
+  }
+
+  /// Espacio usado por la app en el navegador y el disponible (solo web).
+  Future<({int usage, int quota})?> webStorage() => WebCache.estimate();
 
   File pageFile(DownloadedBook b, int page) =>
       File('${_bookDir(b.sourceId, b.bookId).path}${Platform.pathSeparator}${b.pageFiles[page]}');
@@ -228,8 +271,12 @@ class DownloadManager extends ChangeNotifier {
 
   Future<void> delete(String sourceId, String bookId) async {
     cancel(sourceId, bookId);
-    _done.remove(keyOf(sourceId, bookId));
+    final removed = _done.remove(keyOf(sourceId, bookId));
     notifyListeners();
+    if (kIsWeb) {
+      if (removed != null) await WebCache.remove([...removed.pageFiles.values, ?removed.coverUrl]);
+      return _saveWebIndex();
+    }
     final dir = _bookDir(sourceId, bookId);
     if (await dir.exists()) await dir.delete(recursive: true);
   }
@@ -239,6 +286,10 @@ class DownloadManager extends ChangeNotifier {
     final keys = _done.values.toList();
     _done.clear();
     notifyListeners();
+    if (kIsWeb) {
+      await WebCache.clear();
+      return _saveWebIndex();
+    }
     for (final b in keys) {
       final dir = _bookDir(b.sourceId, b.bookId);
       if (await dir.exists()) await dir.delete(recursive: true);
@@ -253,8 +304,10 @@ class DownloadManager extends ChangeNotifier {
       await _download(job, key);
     } catch (e) {
       debugPrint('Descarga fallida ${job.book.title}: $e');
-      final dir = _bookDir(job.client.source.id, job.book.id);
-      if (await dir.exists()) await dir.delete(recursive: true);
+      if (!kIsWeb) {
+        final dir = _bookDir(job.client.source.id, job.book.id);
+        if (await dir.exists()) await dir.delete(recursive: true);
+      }
     } finally {
       _progress.remove(key);
       _current = null;
@@ -273,7 +326,73 @@ class DownloadManager extends ChangeNotifier {
     _ => 'img',
   };
 
+  Future<void> _saveWebIndex() async {
+    await (await SharedPreferences.getInstance()).setString(
+      _webIndexKey,
+      jsonEncode([for (final b in _done.values) b.toJson()]),
+    );
+  }
+
+  /// Web: cada página se guarda en la caché del navegador con su URL del proxy.
+  Future<void> _downloadWeb(_Job job, String key) async {
+    final client = job.client;
+    final book = job.book;
+    final pages = await client.pages(book.id);
+    final urls = <int, String>{};
+    final saved = <String>[];
+    var size = 0;
+    var done = 0;
+    String? coverUrl;
+    try {
+      try {
+        final url = client.bookThumbnailUrl(book.id);
+        size += await WebCache.put(url, client.authHeaders);
+        saved.add(coverUrl = url);
+      } catch (_) {}
+      var next = 0;
+      Future<void> worker() async {
+        while (next < pages.length) {
+          if (job.cancelled) throw Exception('cancelada');
+          final p = pages[next++];
+          final url = client.pageUrl(book.id, p.number);
+          size += await WebCache.put(url, client.authHeaders);
+          saved.add(url);
+          urls[p.number] = url;
+          done++;
+          if (_progress.containsKey(key)) {
+            _progress[key] = done / pages.length;
+            notifyListeners();
+          }
+        }
+      }
+
+      await Future.wait(List.generate(_parallelPages, (_) => worker()));
+      if (job.cancelled) throw Exception('cancelada');
+    } catch (_) {
+      await WebCache.remove(saved);
+      rethrow;
+    }
+    _done[key] = DownloadedBook(
+      sourceId: client.source.id,
+      bookId: book.id,
+      seriesId: book.seriesId,
+      seriesTitle: book.seriesTitle,
+      libraryId: book.libraryId,
+      libraryName: job.libraryName,
+      title: book.title,
+      number: book.number,
+      pages: pages,
+      pageFiles: urls,
+      sizeBytes: size,
+      downloadedAt: DateTime.now().millisecondsSinceEpoch,
+      coverUrl: coverUrl,
+    );
+    await _saveWebIndex();
+    if (_done.length == 1) unawaited(WebCache.persist());
+  }
+
   Future<void> _download(_Job job, String key) async {
+    if (kIsWeb) return _downloadWeb(job, key);
     final client = job.client;
     final book = job.book;
     final dir = _bookDir(client.source.id, book.id);
