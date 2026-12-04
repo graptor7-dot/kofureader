@@ -69,11 +69,13 @@ KofuSync (NAS, puerto 49200) ── sirve la app web ( / )
    almacenamiento.
    1. «Ya uso KofuReader en otro dispositivo» → poner el token de KofuSync.
    2. Añadir la API key de cada servidor.
-7. Si se abre **con barras de Safari**, hay que pasar a HTTPS (sección siguiente).
+7. **Probado el 2026-12-04 en el iPad del usuario:** por http y desde el icono se abre a pantalla completa, sin
+   barras de Safari (desde Safari, normal, sí las tiene). Sync y novelas funcionan. Falta probar manga/manhwa con
+   API key real (hay que generar una nueva en Komga).
 
 ## HTTPS con Tailscale (si hace falta, o para más robustez)
-Con HTTPS la app es un «contexto seguro». El aspecto de app nativa con http no está confirmado en las versiones
-actuales de iOS. Con HTTPS sí funciona, y además permite añadir una caché offline de la app en el futuro.
+Ya no hace falta para verse como app (con http funciona). Sirve para tener un «contexto seguro» y poder añadir
+una caché offline de la app en el futuro.
 1. **Activar los certificados en Tailscale.** En la consola de administración (login.tailscale.com → DNS),
    activar **MagicDNS** y **HTTPS Certificates**.
 2. **Publicar KofuSync por HTTPS.** En el host del NAS («lastres»), ejecutar

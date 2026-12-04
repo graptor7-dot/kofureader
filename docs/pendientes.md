@@ -5,9 +5,12 @@
   marcha: versión web/PWA** (`docs/web-ipad.md`), hecha y probada en el navegador del PC (arranque, sync, novelas,
   proxy). Falta:
   - push + imagen nueva + `docker compose pull && up -d` en el NAS;
-  - probar en el iPad real: que abre sin barras desde la pantalla de inicio (si no, HTTPS con `tailscale serve`),
-    lectura de manga/manhwa con API keys reales, rendimiento y memoria con páginas grandes;
-  - comprobar desde fuera de casa (datos móviles + Tailscale) antes del viaje.
+  - iPad real: abre sin barras desde el icono (probado ✔), sync y novelas ✔. Falta lectura de manga/manhwa con
+    API keys reales (generar una nueva en Komga), rendimiento y memoria con páginas grandes;
+  - comprobar desde fuera de casa (datos móviles + Tailscale) y desde una VM en Tokio (Oracle Cloud gratis; la cuenta
+    la crea el usuario) probando también el resto de servicios autoalojados.
+  - Datos en Japón: el iPad parece Wi‑Fi (Tailscale lo llama `ipad161` ≈ iPad16,1) → sin eSIM; opciones: compartir
+    datos del móvil (SIM japonesa ya comprada) o pocket wifi.
   Mejoras posibles: caché offline del arranque (service worker, requiere HTTPS), modo mando en web (token por
   query en el WebSocket).
 
