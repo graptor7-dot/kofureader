@@ -16,6 +16,7 @@ abstract final class CoverCache {
   static final _client = http.Client();
 
   static Future<void> init() async {
+    if (kIsWeb) return; // web: sin disco; el navegador ya cachea
     final base = await getApplicationCacheDirectory();
     _dir = await Directory('${base.path}${Platform.pathSeparator}covers').create(recursive: true);
   }

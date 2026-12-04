@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
@@ -447,13 +448,25 @@ class _SyncEditScreenState extends State<SyncEditScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          TextField(
-            controller: _url,
-            keyboardType: TextInputType.url,
-            autocorrect: false,
-            decoration: const InputDecoration(labelText: 'URL de KofuSync', hintText: 'http://100.x.x.x:49200'),
-          ),
-          const SizedBox(height: 12),
+          // En la web la app la sirve el propio KofuSync: solo hace falta el token.
+          if (kIsWeb)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(
+                'Conectado a ${_url.text}. Pon el token de KofuSync (KOFUSYNC_TOKEN) para traer tus servidores, '
+                'listas y ajustes.',
+                style: const TextStyle(color: Kofu.muted),
+              ),
+            )
+          else ...[
+            TextField(
+              controller: _url,
+              keyboardType: TextInputType.url,
+              autocorrect: false,
+              decoration: const InputDecoration(labelText: 'URL de KofuSync', hintText: 'http://100.x.x.x:49200'),
+            ),
+            const SizedBox(height: 12),
+          ],
           TextField(
             controller: _token,
             obscureText: true,

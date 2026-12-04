@@ -11,3 +11,7 @@ kofusync/data/
 # Firma de Android: haz copia de seguridad, sin ella no se puede actualizar la app
 android-firma/
 app/android/key.properties
+
+# Web compilada por el workflow de la imagen (solo se versiona .gitkeep)
+kofusync/web/*
+!kofusync/web/.gitkeep

@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
+import '../platform/plat.dart';
 import 'source.dart';
 import 'user_data.dart';
 
@@ -26,7 +26,7 @@ class _Retry implements Exception {}
 /// app, al volver a ella, poco después de cada cambio y cada pocos minutos.
 class SyncService extends ChangeNotifier {
   static const _tokenKey = 'kofusync:token';
-  static const _storage = FlutterSecureStorage();
+  static const _storage = SecretStore();
   static const _timeout = Duration(seconds: 20);
 
   final UserData data;
@@ -40,7 +40,8 @@ class SyncService extends ChangeNotifier {
 
   SyncService(this.data);
 
-  String? get url => data.syncMeta['url'] as String?;
+  /// En la web la app la sirve el propio KofuSync: la URL es siempre la de la página.
+  String? get url => isWeb ? webOrigin : data.syncMeta['url'] as String?;
   bool get configured => url != null && _token.isNotEmpty;
 
   /// Token de KofuSync (lo usa también el modo mando). Null si no está configurado.
@@ -52,7 +53,7 @@ class SyncService extends ChangeNotifier {
   }
 
   Future<void> init() async {
-    _token = await _storage.read(key: _tokenKey) ?? '';
+    _token = await _storage.read(_tokenKey) ?? '';
     data.addListener(_onDataChanged);
     _lifecycle = AppLifecycleListener(onResume: () => syncNow());
     _periodic = Timer.periodic(const Duration(minutes: 2), (_) => syncNow());
@@ -76,7 +77,7 @@ class SyncService extends ChangeNotifier {
 
   /// Comprueba el servidor y guarda la configuración. Lanza [SyncException] si falla.
   Future<void> configure(String rawUrl, String token) async {
-    final newUrl = Source.normalizeUrl(rawUrl);
+    final newUrl = isWeb ? webOrigin : Source.normalizeUrl(rawUrl);
     await _check(newUrl, token);
     if (newUrl != url) {
       // Servidor nuevo: subir todo y pedir todo.
@@ -86,7 +87,7 @@ class SyncService extends ChangeNotifier {
     }
     data.syncMeta['url'] = newUrl;
     _token = token;
-    await _storage.write(key: _tokenKey, value: token);
+    await _storage.write(_tokenKey, token);
     data.saveSoon();
     notifyListeners();
     await syncNow();
@@ -100,7 +101,7 @@ class SyncService extends ChangeNotifier {
       ..remove('lastSync');
     _token = '';
     lastError = null;
-    await _storage.delete(key: _tokenKey);
+    await _storage.delete(_tokenKey);
     data.saveSoon();
     notifyListeners();
   }

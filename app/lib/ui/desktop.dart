@@ -1,11 +1,11 @@
-import 'dart:io';
-
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:window_manager/window_manager.dart';
 
+import '../platform/plat.dart' as plat;
+
 /// Utilidades solo para la versión de escritorio (Windows).
-bool get isDesktop => Platform.isWindows;
+bool get isDesktop => plat.isWindows;
 
 Future<void> initDesktop() async {
   if (isDesktop) await windowManager.ensureInitialized();

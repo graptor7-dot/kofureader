@@ -1,5 +1,6 @@
 import 'dart:ui' show ImageFilter;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../../data/app_scope.dart';
@@ -265,21 +266,22 @@ class _NovelWorkScreenState extends State<NovelWorkScreen> {
                         icon: const Icon(Icons.manage_search_rounded),
                         onPressed: () => _search(chapters ?? const []),
                       ),
-                    IconButton(
-                      tooltip: novels.isDownloaded(work) ? 'Descargada' : 'Descargar para leer sin conexión',
-                      onPressed: _toggleDownload,
-                      icon: switch (novels.downloadProgress(work)) {
-                        final double p => SizedBox.square(
-                          dimension: 20,
-                          child: CircularProgressIndicator(value: p == 0 ? null : p, strokeWidth: 2.5),
-                        ),
-                        null when novels.isDownloaded(work) => const Icon(
-                          Icons.download_done_rounded,
-                          color: Kofu.read,
-                        ),
-                        null => const Icon(Icons.download_rounded),
-                      },
-                    ),
+                    if (!kIsWeb)
+                      IconButton(
+                        tooltip: novels.isDownloaded(work) ? 'Descargada' : 'Descargar para leer sin conexión',
+                        onPressed: _toggleDownload,
+                        icon: switch (novels.downloadProgress(work)) {
+                          final double p => SizedBox.square(
+                            dimension: 20,
+                            child: CircularProgressIndicator(value: p == 0 ? null : p, strokeWidth: 2.5),
+                          ),
+                          null when novels.isDownloaded(work) => const Icon(
+                            Icons.download_done_rounded,
+                            color: Kofu.read,
+                          ),
+                          null => const Icon(Icons.download_rounded),
+                        },
+                      ),
                   ],
                   flexibleSpace: FlexibleSpaceBar(
                     collapseMode: CollapseMode.parallax,

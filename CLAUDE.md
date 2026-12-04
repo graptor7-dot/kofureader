@@ -1,6 +1,6 @@
 # KofuReader
 
-Cliente Komga personal (Flutter) para Windows, Android e iPad mini. Junta varios servidores Komga
+Cliente Komga personal (Flutter) para Windows, Android, iPad mini y web (PWA para el iPad). Junta varios servidores Komga
 (uno público y uno privado por Tailscale, este último con contenido adulto) en una sola biblioteca,
 con listas, favoritos, aleatorio, novelas y lectura offline. El usuario habla español: **todo en español**
 (respuestas, textos de la app, commits). Claude lo construye todo y el usuario lo prueba.
@@ -8,14 +8,19 @@ con listas, favoritos, aleatorio, novelas y lectura offline. El usuario habla es
 ## Stack y estructura
 - `app/` — app Flutter (paquete `kofu_reader`). `lib/data` (estado, sync, descargas), `lib/komga` (cliente API),
   `lib/ui` (pantallas y widgets), `test/` (25 tests).
-- `kofusync/` — servidor Dart en Docker (sync, novelas, mando, tele, tags). Compose en el NAS: `N:\Docker\kofusync`.
-- `.github/workflows/` — `release.yml` (tag `v*` → APK + IPA + ZIP Windows), `android.yml`, `ios.yml`, `kofusync.yml`.
+- `app/lib/platform/plat.dart` — qué plataforma es (sin `dart:io` en web), proxy de Komga y `SecretStore`.
+- `app/web/` — envoltorio PWA (iconos, pantalla de carga, manifest).
+- `kofusync/` — servidor Dart en Docker (sync, novelas, mando, tele, tags, **sirve la app web y hace de proxy de Komga**). Compose en el NAS: `N:\Docker\kofusync`.
+- `.github/workflows/` — `release.yml` (tag `v*` → APK + IPA + ZIP Windows), `android.yml`, `ios.yml`,
+  `kofusync.yml` (compila Flutter web y la mete en la imagen Docker de KofuSync).
 - `scripts/instalar-windows.ps1` — compila e instala la app en Windows.
 - `android-firma/` — keystore (NO se sube; copia en `N:\Backups\KofuReader`). `kofusync/.env` tampoco se sube.
 
 ## Comandos (PowerShell)
 - Flutter está en `C:\dev\flutter\bin` (no está en el PATH: `$env:Path = "C:\dev\flutter\bin;$env:Path"`).
 - En `app/`: `dart format -l 120 lib` · `flutter analyze` · `flutter test`.
+- Web: `flutter build web --release --no-web-resources-cdn`. El código debe compilar y funcionar en web: nada de
+  `Platform.` ni ficheros sin comprobar `kIsWeb` (usa `platform/plat.dart`).
 - PC: matar `kofu_reader.exe`, ejecutar `scripts\instalar-windows.ps1`, relanzar
   `%LOCALAPPDATA%\Programs\KofuReader\kofu_reader.exe`.
 
@@ -44,6 +49,7 @@ Si cambia `kofusync/`, el usuario debe hacer `docker compose pull && up -d` en e
 - `docs/novelas.md` — novelas web/ligeras, EPUB, búsqueda, descargas.
 - `docs/inicio-y-extras.md` — home personalizable, Top 10, valoraciones, tags, marcadores, historial, stats.
 - `docs/mando-y-tele.md` — modo mando (móvil → PC) y modo tele.
+- `docs/web-ipad.md` — versión web/PWA para el iPad: arquitectura, proxy, diferencias y puesta en marcha.
 - `docs/publicar-e-instalar.md` — releases, Windows, Android, iPad (ver también `ANDROID.md`, `IPAD.md`).
 - `docs/DISENO.md` — diseño original; `docs/lector-extras.md` — reglas de clasificación de extras.
 - `docs/pendientes.md` — bugs, ideas y tareas a medias.

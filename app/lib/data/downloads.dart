@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../komga/komga_client.dart';
 import '../komga/models.dart';
@@ -116,7 +117,16 @@ class DownloadManager extends ChangeNotifier {
 
   static String keyOf(String sourceId, String bookId) => '$sourceId|$bookId';
 
+  /// En la web no hay descargas a disco (se lee siempre del servidor).
+  static bool get supported => !kIsWeb;
+
   Future<void> init() async {
+    if (!supported) {
+      // Web: el progreso pendiente se guarda en el navegador.
+      final raw = (await SharedPreferences.getInstance()).getString(_webPendingKey);
+      if (raw != null) _readPending(raw);
+      return;
+    }
     final support = await getApplicationSupportDirectory();
     _root = Directory('${support.path}${Platform.pathSeparator}downloads');
     await _root.create(recursive: true);
@@ -137,14 +147,16 @@ class DownloadManager extends ChangeNotifier {
         await bookDir.delete(recursive: true);
       }
     }
-    if (await _pendingFile.exists()) {
-      try {
-        (jsonDecode(await _pendingFile.readAsString()) as Map<String, dynamic>).forEach((k, v) {
-          final m = v as Map<String, dynamic>;
-          _pendingProgress[k] = (page: m['page'] as int, completed: m['completed'] as bool);
-        });
-      } catch (_) {}
-    }
+    if (await _pendingFile.exists()) _readPending(await _pendingFile.readAsString());
+  }
+
+  void _readPending(String raw) {
+    try {
+      (jsonDecode(raw) as Map<String, dynamic>).forEach((k, v) {
+        final m = v as Map<String, dynamic>;
+        _pendingProgress[k] = (page: m['page'] as int, completed: m['completed'] as bool);
+      });
+    } catch (_) {}
   }
 
   Directory _bookDir(String sourceId, String bookId) =>
@@ -341,9 +353,16 @@ class DownloadManager extends ChangeNotifier {
     _savePending();
   }
 
-  Future<void> _savePending() => _pendingFile.writeAsString(
-    jsonEncode(_pendingProgress.map((k, v) => MapEntry(k, {'page': v.page, 'completed': v.completed}))),
-  );
+  static const _webPendingKey = 'pending_progress';
+
+  Future<void> _savePending() async {
+    final json = jsonEncode(_pendingProgress.map((k, v) => MapEntry(k, {'page': v.page, 'completed': v.completed})));
+    if (!supported) {
+      await (await SharedPreferences.getInstance()).setString(_webPendingKey, json);
+    } else {
+      await _pendingFile.writeAsString(json);
+    }
+  }
 
   /// Intenta enviar a Komga el progreso guardado sin conexión.
   Future<void> flushPendingProgress(KomgaClient? Function(String sourceId) clientFor) async {

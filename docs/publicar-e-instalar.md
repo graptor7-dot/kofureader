@@ -23,6 +23,9 @@ Si falla «desarrollador»: Ajustes → General → VPN y gestión de dispositiv
 seguridad → Modo de desarrollador (reinicia); si la app se cierra al abrir, firma caducada → reinstalar con iloader.
 Los datos no se pierden (están en KofuSync).
 
+## iPad por web (sin caducidad)
+Alternativa a iloader: la app web servida por KofuSync, añadida a la pantalla de inicio. Ver `web-ipad.md`.
+
 ## Primer arranque en un dispositivo
 Tailscale conectado → «Ya uso KofuReader en otro dispositivo» → URL y token de KofuSync → añadir la API key de cada
 servidor.

@@ -11,6 +11,7 @@ enum RemoteRole { screen, remote }
 
 /// Nombre con el que este dispositivo aparece en el modo mando.
 String deviceName() {
+  if (kIsWeb) return 'iPad (web)';
   if (Platform.isWindows) return 'PC';
   if (Platform.isIOS) return 'iPad';
   if (Platform.isAndroid) return 'Móvil';
@@ -46,7 +47,8 @@ class RemoteLink extends ChangeNotifier {
 
   /// Null si KofuSync no está configurado (sin él no hay modo mando).
   static RemoteLink? create(AppState state, RemoteRole role, {required void Function(Map<String, dynamic>) onMessage}) {
-    if (!state.sync.configured) return null;
+    // En la web no hay modo mando (los WebSocket del navegador no admiten la cabecera de autenticación).
+    if (kIsWeb || !state.sync.configured) return null;
     return RemoteLink(state, role, onMessage: onMessage)..connect();
   }
 

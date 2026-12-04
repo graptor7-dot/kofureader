@@ -2,10 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../komga/komga_client.dart';
+import '../platform/plat.dart';
 import '../komga/models.dart';
 import '../theme.dart';
 import 'downloads.dart';
@@ -57,7 +57,7 @@ class SourcedBook {
 /// Estado global: servidores configurados, sus clientes y datos del usuario.
 class AppState extends ChangeNotifier {
   static const _sourcesKey = 'sources';
-  static const _secureStorage = FlutterSecureStorage();
+  static const _secureStorage = SecretStore();
 
   final UserData data = UserData();
   late final SyncService sync = SyncService(data);
@@ -74,7 +74,7 @@ class AppState extends ChangeNotifier {
     await data.init();
     await _migrateLegacySources();
     for (final s in data.sources) {
-      _secrets[s.id] = await _secureStorage.read(key: _secretKey(s.id)) ?? '';
+      _secrets[s.id] = await _secureStorage.read(_secretKey(s.id)) ?? '';
     }
     _sourcesSignature = _signature();
     data.onSourceRemapped = _moveSecret;
@@ -147,9 +147,9 @@ class AppState extends ChangeNotifier {
     if (secret == null || secret.isEmpty) return;
     if ((_secrets[newId] ?? '').isEmpty) {
       _secrets[newId] = secret;
-      await _secureStorage.write(key: _secretKey(newId), value: secret);
+      await _secureStorage.write(_secretKey(newId), secret);
     }
-    await _secureStorage.delete(key: _secretKey(oldId));
+    await _secureStorage.delete(_secretKey(oldId));
     _clients.remove(newId)?.close();
     notifyListeners();
   }
@@ -178,7 +178,7 @@ class AppState extends ChangeNotifier {
   Future<void> saveSource(Source source, String? secret) async {
     if (secret != null) {
       _secrets[source.id] = secret;
-      await _secureStorage.write(key: _secretKey(source.id), value: secret);
+      await _secureStorage.write(_secretKey(source.id), secret);
     }
     _clients.remove(source.id)?.close();
     _libraryCache = null;
@@ -187,7 +187,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> removeSource(String sourceId) async {
     _secrets.remove(sourceId);
-    await _secureStorage.delete(key: _secretKey(sourceId));
+    await _secureStorage.delete(_secretKey(sourceId));
     data.deleteSource(sourceId);
   }
 

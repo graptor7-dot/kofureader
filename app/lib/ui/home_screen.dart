@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../data/app_scope.dart';
 import '../data/app_state.dart';
+import '../data/downloads.dart' show DownloadManager;
 import '../data/cover_cache.dart';
 import '../data/extras.dart';
 import '../data/novels.dart';
@@ -347,7 +349,7 @@ class _HomeScreenState extends State<HomeScreen> {
               );
             },
           ),
-        if (AppScope.of(context).sync.configured && !isDesktop)
+        if (AppScope.of(context).sync.configured && !isDesktop && !kIsWeb)
           IconButton(
             tooltip: 'Modo mando',
             onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RemoteScreen())),
@@ -570,12 +572,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   color: Kofu.accent2,
                   onTap: () => go(const TagsScreen()),
                 ),
-                _Shortcut(
-                  icon: Icons.download_for_offline_rounded,
-                  label: 'Descargas',
-                  color: Kofu.read,
-                  onTap: () => go(const DownloadsScreen()),
-                ),
+                if (DownloadManager.supported)
+                  _Shortcut(
+                    icon: Icons.download_for_offline_rounded,
+                    label: 'Descargas',
+                    color: Kofu.read,
+                    onTap: () => go(const DownloadsScreen()),
+                  ),
                 _Shortcut(
                   icon: Icons.insights_rounded,
                   label: 'Estadísticas',

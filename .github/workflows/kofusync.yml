@@ -1,22 +1,39 @@
 # Compila la imagen Docker de KofuSync y la publica en GitHub Container Registry:
 #   ghcr.io/<usuario>/kofusync:latest   (amd64 y arm64)
+#
+# La imagen lleva dentro la versión web de KofuReader (para el iPad sin reinstalar):
+# primero se compila la app Flutter para web y se copia a kofusync/web.
 name: KofuSync (imagen Docker)
 
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['kofusync/**', '.github/workflows/kofusync.yml']
+    paths: ['kofusync/**', 'app/**', '.github/workflows/kofusync.yml']
+    tags: ['v*']
 
 permissions:
   contents: read
   packages: write
+
+env:
+  FLUTTER_VERSION: 3.47.7
 
 jobs:
   image:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
+
+      - name: Compilar KofuReader web
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter build web --release --no-web-resources-cdn --no-wasm-dry-run
+          rm -rf ../kofusync/web && cp -r build/web ../kofusync/web
 
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../data/app_scope.dart';
 import '../data/app_state.dart';
+import '../data/downloads.dart' show DownloadManager;
 import '../data/chapter_groups.dart';
 import '../data/chapter_label.dart';
 import '../data/snapshots.dart';
@@ -939,7 +940,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
                     onPressed: _addSelectedToList,
                     icon: const Icon(Icons.playlist_add_rounded),
                   ),
-                  if (!_offline)
+                  if (!_offline && DownloadManager.supported)
                     IconButton(
                       tooltip: 'Descargar',
                       onPressed: () {
@@ -1370,7 +1371,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
                                 icon: Icons.playlist_add_rounded,
                                 onTap: snap == null ? null : () => showAddToListSheet(context, [snap]),
                               ),
-                              if (!_offline) ...[
+                              if (!_offline && DownloadManager.supported) ...[
                                 const SizedBox(width: 8),
                                 _RoundAction(
                                   tooltip: 'Descargas',

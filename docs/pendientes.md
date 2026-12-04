@@ -1,10 +1,15 @@
 # Pendientes
 
 ## Prioridad alta (antes de febrero de 2027)
-- **Viaje a Japón (feb 2027, ~3 semanas, sin PC):** la firma gratuita del iPad caduca cada 7 días y no se podrá
-  renovar con iloader. Opciones: PWA a pantalla completa (resuelve las barras del navegador), cuenta de
-  desarrollador de pago (firma de 1 año), arreglar SideStore (-80045). Comprobar también el acceso a los servidores
-  desde Japón (Tailscale). Ver memoria `ios-japan-trip`.
+- **Viaje a Japón (feb 2027, ~3 semanas, sin PC):** la firma gratuita del iPad caduca cada 7 días. **Solución en
+  marcha: versión web/PWA** (`docs/web-ipad.md`), hecha y probada en el navegador del PC (arranque, sync, novelas,
+  proxy). Falta:
+  - push + imagen nueva + `docker compose pull && up -d` en el NAS;
+  - probar en el iPad real: que abre sin barras desde la pantalla de inicio (si no, HTTPS con `tailscale serve`),
+    lectura de manga/manhwa con API keys reales, rendimiento y memoria con páginas grandes;
+  - comprobar desde fuera de casa (datos móviles + Tailscale) antes del viaje.
+  Mejoras posibles: caché offline del arranque (service worker, requiere HTTPS), modo mando en web (token por
+  query en el WebSocket).
 
 ## Tareas a medias / por verificar
 - **Modo tele:** sin probar en una tele real. El Fire TV Stick usa Vega OS, sin APK.

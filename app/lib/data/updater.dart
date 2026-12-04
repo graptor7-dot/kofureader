@@ -10,6 +10,8 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../platform/plat.dart';
+
 /// Una versión publicada en GitHub Releases.
 class AppRelease {
   final String version; // sin la "v"
@@ -38,7 +40,7 @@ class Updater extends ChangeNotifier {
     currentVersion = (await PackageInfo.fromPlatform()).version;
   }
 
-  bool get canInstallInApp => Platform.isAndroid || Platform.isWindows;
+  bool get canInstallInApp => isAndroid || isWindows;
 
   String? get _assetName => switch (defaultTargetPlatform) {
     TargetPlatform.android => 'KofuReader-android.apk',
@@ -60,6 +62,7 @@ class Updater extends ChangeNotifier {
 
   /// Devuelve true si hay una versión más nueva.
   Future<bool> check() async {
+    if (kIsWeb) return false; // la versión web se actualiza sola al recargar
     checking = true;
     error = null;
     notifyListeners();

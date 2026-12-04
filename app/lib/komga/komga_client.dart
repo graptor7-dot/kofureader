@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../data/source.dart';
+import '../platform/plat.dart';
 import '../data/user_data.dart' show ItemKind, ItemRef;
 import 'models.dart';
 
@@ -32,7 +33,10 @@ class KomgaClient {
     AuthType.basic => {'Authorization': 'Basic ${base64Encode(utf8.encode('${source.username}:$secret'))}'},
   };
 
-  Uri _uri(String path, [Map<String, dynamic>? query]) {
+  /// En la web todo va por el proxy de KofuSync (ver [viaProxy]).
+  Uri _uri(String path, [Map<String, dynamic>? query]) => viaProxy(_target(path, query));
+
+  Uri _target(String path, [Map<String, dynamic>? query]) {
     final base = Uri.parse(source.baseUrl);
     return base.replace(
       path: '${base.path}/api/v1$path',

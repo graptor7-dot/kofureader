@@ -129,6 +129,7 @@ class NovelService extends ChangeNotifier {
   final Map<String, double> _progress = {}; // descargas en curso (0..1)
 
   Future<void> init() async {
+    if (kIsWeb) return; // web: sin descargas de novelas
     try {
       _root = Directory('${(await getApplicationSupportDirectory()).path}/novels');
       if (!_root!.existsSync()) return;

@@ -10,6 +10,7 @@
 //   KOFUSYNC_DATA   carpeta de datos (por defecto /data)
 //   KOFUSYNC_PORT   puerto (por defecto 8080)
 //   KOFUSYNC_NOVELS carpeta de novelas (por defecto /novels)
+//   KOFUSYNC_WEB    carpeta con la versión web de KofuReader (por defecto /web)
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -22,6 +23,7 @@ part 'novels.dart';
 part 'novels_volumes.dart';
 part 'tv.dart';
 part 'tv_page.dart';
+part 'webapp.dart';
 
 const _maxBody = 20 * 1024 * 1024;
 
@@ -48,6 +50,7 @@ Future<void> main() async {
   await _loadTv(dataDir);
   _initNovels();
   _initComics(dataDir);
+  _initWebApp();
 
   final port = int.tryParse(env['KOFUSYNC_PORT'] ?? '') ?? 8080;
   final server = await HttpServer.bind(InternetAddress.anyIPv4, port);
@@ -115,12 +118,14 @@ Future<void> _handle(HttpRequest req) async {
     if (req.method == 'GET' && path == '/health') {
       return _json(req, 200, {
         'ok': true,
-        'version': 6,
+        'version': 7,
         'remote': true,
         'novels': true,
         'novelSearch': true,
         'novelVolumes': true,
         'comicTags': true,
+        'web': _webDir != null,
+        'komgaProxy': true,
       });
     }
     if (req.method == 'GET' &&
@@ -146,6 +151,8 @@ Future<void> _handle(HttpRequest req) async {
       if (!_authorized(req)) return _json(req, 401, {'error': 'unauthorized'});
       return await _sync(req);
     }
+    if (path == '/komga') return await _komgaProxy(req);
+    if (_isWebAppRequest(req)) return await _serveWebApp(req);
     return _json(req, 404, {'error': 'not found'});
   } catch (e) {
     stderr.writeln('Error en ${req.method} ${req.uri}: $e');

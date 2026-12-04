@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
 import 'source.dart';
@@ -194,11 +195,18 @@ class UserData extends ChangeNotifier {
   static int _now() => DateTime.now().millisecondsSinceEpoch;
 
   Future<void> init() async {
-    final dir = await getApplicationSupportDirectory();
-    _file = File('${dir.path}${Platform.pathSeparator}kofu_data.json');
-    if (await _file!.exists()) {
+    String? raw;
+    if (kIsWeb) {
+      // Web: en el almacenamiento del navegador (en el iPad, la app de la pantalla de inicio no lo borra).
+      raw = (await SharedPreferences.getInstance()).getString(_webKey);
+    } else {
+      final dir = await getApplicationSupportDirectory();
+      _file = File('${dir.path}${Platform.pathSeparator}kofu_data.json');
+      if (await _file!.exists()) raw = await _file!.readAsString();
+    }
+    if (raw != null) {
       try {
-        final j = jsonDecode(await _file!.readAsString()) as Map<String, dynamic>;
+        final j = jsonDecode(raw) as Map<String, dynamic>;
         for (final l in (j['lists'] as List? ?? [])) {
           final list = UserList.fromJson(l as Map<String, dynamic>);
           _lists[list.id] = list;
@@ -388,9 +396,11 @@ class UserData extends ChangeNotifier {
     onSourceRemapped?.call(oldId, newId);
   }
 
+  static const _webKey = 'kofu_data';
+
   Future<void> _save() async {
     final file = _file;
-    if (file == null) return;
+    if (file == null && !kIsWeb) return;
     final json = jsonEncode({
       'version': 1,
       'lists': _lists.values.map((l) => l.toJson()).toList(),
@@ -400,7 +410,11 @@ class UserData extends ChangeNotifier {
       'sync': syncMeta,
       'local': _local,
     });
-    final tmp = File('${file.path}.tmp');
+    if (kIsWeb) {
+      await (await SharedPreferences.getInstance()).setString(_webKey, json);
+      return;
+    }
+    final tmp = File('${file!.path}.tmp');
     await tmp.writeAsString(json, flush: true);
     await tmp.rename(file.path);
   }

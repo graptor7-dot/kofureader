@@ -1,16 +1,15 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 
 import '../../data/app_scope.dart';
 import '../../data/updater.dart';
+import '../../platform/plat.dart';
 import '../../theme.dart';
 
 /// Texto y acción del botón según la plataforma.
 String _actionLabel(Updater u) => u.canInstallInApp ? 'Actualizar' : 'Ver versión';
 
 Future<void> _act(BuildContext context, Updater u) async {
-  if (!u.canInstallInApp && Platform.isIOS) {
+  if (!u.canInstallInApp && isIOS) {
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(

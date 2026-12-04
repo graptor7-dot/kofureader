@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import 'data/app_scope.dart';
@@ -10,9 +11,10 @@ import 'ui/home_screen.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Las páginas de manga son grandes: más caché para que las precargadas no se expulsen.
+  // En la web (Safari del iPad) la memoria es más limitada: caché más pequeña.
   PaintingBinding.instance.imageCache
-    ..maximumSizeBytes = 400 << 20
-    ..maximumSize = 300;
+    ..maximumSizeBytes = (kIsWeb ? 160 : 400) << 20
+    ..maximumSize = kIsWeb ? 120 : 300;
   await initDesktop();
   await CoverCache.init();
   final state = AppState();
