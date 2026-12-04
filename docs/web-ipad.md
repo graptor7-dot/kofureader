@@ -83,6 +83,19 @@ una caché offline de la app en el futuro.
 3. **Volver a añadir el icono.** La URL pasa a ser `https://lastres.<tu-tailnet>.ts.net`. Borrar el icono
    anterior y añadir el nuevo desde esa URL. Los datos vuelven solos con el token.
 
+## Cómo está montado en casa (2026-12-04)
+- URL: **`https://lastres.tail916481.ts.net:8443`** (con el nombre, no con la IP: el certificado es para el nombre;
+  el iPad necesita MagicDNS). Solo dentro del tailnet.
+- HTTPS lo pone **nginx en el LXC 100** (red host) con el certificado de Tailscale: 8443 → `http://127.0.0.1:49200`.
+  El 443 de ese nombre es el panel de herramientas del usuario: **no tocarlo**. `tailscale serve` no se usa.
+- **Trampa de nginx:** si manda `Connection: upgrade` siempre (para WebSocket), Dart trata cada POST como
+  WebSocket y no lee el cuerpo → `POST /sync` da 400 («KofuSync respondió 400»). Debe usarse
+  `map $http_upgrade $connection_upgrade {default upgrade; '' close;}` y `proxy_set_header Connection $connection_upgrade`.
+- El acceso directo `http://100.71.106.123:49200` / `http://192.168.1.29:49200` sigue abierto de momento. Antes de
+  cerrarlo (`127.0.0.1:49200:8080` en el compose) hay que cambiar la URL de KofuSync en PC, móvil y app nativa del
+  iPad, y asumir que el modo tele del Fire TV (entra por la IP de casa sin Tailscale) dejará de funcionar.
+- Instalado en el iPad desde esa URL: sync ✔. Pendiente: API keys nuevas y prueba de manga.
+
 ## Detalles no obvios
 - **Probar en local.** Ejecutar `dart run bin/server.dart` con `KOFUSYNC_WEB=<app/build/web>`, un
   `KOFUSYNC_TOKEN` de prueba y `KOFUSYNC_DATA` con una copia de `kofusync.json`. Compilar con
