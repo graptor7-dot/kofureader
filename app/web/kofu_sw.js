@@ -7,11 +7,75 @@
 //   de ahí, sin red. La app las guarda con kofu_cache.js.
 // - Sincronización, novelas, tele…: siempre a la red (no se guardan).
 
-const SHELL = 'kofu-shell-v2';
+const SHELL = 'kofu-shell-v3';
 const DOWNLOADS = 'kofu-dl';
 const NETWORK_TIMEOUT_MS = 4000;
 
-self.addEventListener('install', () => self.skipWaiting());
+// Lo imprescindible para arrancar sin conexión. Se guarda al instalarse el service worker,
+// sin esperar a que la app se vuelva a abrir (en el iPad, «reabrir» a menudo solo recupera la
+// página de memoria y no pasa por aquí). El resto (fuentes, shaders…) lo manda la propia app
+// con un mensaje 'precache' cuando ya ha arrancado.
+const CORE = [
+  './',
+  'flutter_bootstrap.js',
+  'main.dart.js',
+  'kofu_cache.js',
+  'manifest.json',
+  'version.json',
+  'favicon.png',
+  'icons/apple-touch-icon.png',
+  'canvaskit/canvaskit.js',
+  'canvaskit/canvaskit.wasm',
+  'assets/AssetManifest.bin.json',
+  'assets/AssetManifest.bin',
+  'assets/FontManifest.json',
+  'assets/fonts/MaterialIcons-Regular.otf',
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    (async () => {
+      await precache(CORE.map((p) => new URL(p, self.registration.scope).href));
+      await self.skipWaiting();
+    })(),
+  );
+});
+
+self.addEventListener('message', (event) => {
+  const data = event.data || {};
+  if (data.type === 'precache' && Array.isArray(data.urls)) event.waitUntil(precache(data.urls));
+});
+
+/** Guarda [urls] en la copia de la app; un fallo suelto no impide el resto. */
+async function precache(urls) {
+  const cache = await caches.open(SHELL);
+  await Promise.all(
+    urls.map(async (u) => {
+      try {
+        const url = new URL(u, self.location.origin);
+        const font = url.hostname === 'fonts.gstatic.com' || url.hostname === 'fonts.googleapis.com';
+        if (!font && url.origin !== self.location.origin) return;
+        if (!font && (url.pathname === '/komga' || isApi(url.pathname))) return;
+        const key = font ? url.href : shellKey(url, false);
+        if (await cache.match(key)) return;
+        const res = await fetch(url.href, { cache: 'reload', mode: font ? 'cors' : 'same-origin' });
+        if (res.ok) await cache.put(key, res);
+      } catch (e) {
+        // sin conexión o fichero que no existe: se intentará otra vez la próxima vez
+      }
+    }),
+  );
+}
+
+/** Clave en la copia: sin parámetros, y todas las rutas de la app son la misma página. */
+function shellKey(url, navigate) {
+  if (navigate || url.pathname === '/' || url.pathname === '/index.html') return self.location.origin + '/';
+  return url.origin + url.pathname;
+}
+
+function isApi(path) {
+  return API_PREFIXES.some((p) => path === p || path.startsWith(p + '/'));
+}
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
@@ -40,7 +104,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(downloadedOrNetwork(req));
     return;
   }
-  if (API_PREFIXES.some((p) => url.pathname === p || url.pathname.startsWith(p + '/'))) return;
+  if (isApi(url.pathname)) return;
   event.respondWith(networkFirst(req));
 });
 
@@ -63,8 +127,7 @@ async function networkFirst(req) {
   const cache = await caches.open(SHELL);
   // Las rutas de la app (sin fichero) son todas la misma página, y los parámetros
   // antiversiones (version.json?cachebuster=…) no cuentan: si no, sin conexión no habría copia.
-  const url = new URL(req.url);
-  const key = req.mode === 'navigate' ? new URL('/', self.location.origin).href : url.origin + url.pathname;
+  const key = shellKey(new URL(req.url), req.mode === 'navigate');
   const network = fetch(req).then(async (res) => {
     if (res.ok) await cache.put(key, res.clone());
     return res;

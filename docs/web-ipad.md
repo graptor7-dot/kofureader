@@ -34,6 +34,10 @@ KofuSync (NAS, puerto 49200) ── sirve la app web ( / )
   - App: red primero (4 s hasta cabeceras) y si no, la copia `kofu-shell-vN`. La clave ignora la query
     (`version.json?cachebuster=…`; si no, sin conexión `PackageInfo` fallaba y la app se quedaba en blanco).
     Sin copia previa espera a la red. Al cambiar la estrategia, subir `SHELL` a `-v(N+1)`.
+  - Al instalarse guarda ya lo imprescindible (`CORE`: index, main.dart.js, CanvasKit, manifiestos…), y cuando la
+    app ha arrancado `flutter_bootstrap.js` le manda (mensaje `precache`) todo lo que se cargó (fuentes, la
+    variante de CanvasKit del navegador…). Así basta **una** visita con conexión: en el iPad «reabrir» suele
+    recuperar la página de memoria sin pasar por el service worker, y la v2 no llegaba a guardar nada.
   - Fuentes de Google: caché la primera vez.
   - `/komga?u=…`: si está en la caché `kofu-dl` se sirve de ahí; si no, red.
 - `web/kofu_cache.js` (`window.kofuCache`): put/remove/clear/estimate/persist sobre `kofu-dl`;
