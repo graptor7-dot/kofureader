@@ -46,6 +46,16 @@ class _LibraryScreenState extends State<LibraryScreen> {
   // Modos locales (sin pedir a Komga): obras valoradas o con una etiqueta.
   bool _rated = false;
   String? _tag;
+
+  // Modo «Novedades» (solo bibliotecas privadas): capítulos de más nuevo a más viejo, con una cosa
+  // vieja al azar cada [_oldEvery] capítulos, aunque esté vista o empezada. Respeta los filtros de estado.
+  static const _oldEvery = 10;
+  bool _news = false;
+  final _feed = <KomgaBook>[];
+  final _feedIds = <String>{};
+  int _feedTotal = 0;
+  int _sinceOld = 0; // capítulos nuevos desde la última vieja
+  int? _oldTotal;
   final Set<ReadStatus> _status = {};
   Timer? _debounce;
   int _generation = 0; // descarta respuestas de consultas anteriores
@@ -70,7 +80,82 @@ class _LibraryScreenState extends State<LibraryScreen> {
     super.dispose();
   }
 
+  Future<void> _loadFeedMore() async {
+    if (_loading || _last) return;
+    setState(() => _loading = true);
+    final gen = _generation;
+    try {
+      final client = AppScope.read(context).client(_sourceId);
+      final libraryId = widget.entry.library.id;
+      final page = await client.libraryBooks(libraryId: libraryId, page: _nextPage, readStatus: _status);
+      final fresh = [
+        for (final b in page.content)
+          if (_feedIds.add(b.id)) b,
+      ];
+      // Cuántas viejas toca intercalar en esta tanda (1 de cada [_oldEvery]).
+      final wanted = (_sinceOld + fresh.length) ~/ _oldEvery;
+      final olds = <KomgaBook>[];
+      if (wanted > 0) {
+        final total = _oldTotal ??= (await client.libraryBooks(
+          libraryId: libraryId,
+          size: 1,
+          readStatus: _status,
+        )).totalElements;
+        if (total > 0) {
+          final picks = <int>{};
+          for (var tries = 0; picks.length < wanted && tries < wanted * 4; tries++) {
+            picks.add(random.nextInt(total));
+          }
+          final found = await Future.wait(
+            picks.map((i) async {
+              try {
+                return (await client.libraryBooks(
+                  libraryId: libraryId,
+                  page: i,
+                  size: 1,
+                  readStatus: _status,
+                )).content.firstOrNull;
+              } catch (_) {
+                return null;
+              }
+            }),
+          );
+          for (final b in found) {
+            if (b != null && _feedIds.add(b.id)) olds.add(b);
+          }
+        }
+      }
+      final merged = <KomgaBook>[];
+      var counter = _sinceOld;
+      var next = 0;
+      for (final b in fresh) {
+        merged.add(b);
+        if (++counter == _oldEvery) {
+          counter = 0;
+          if (next < olds.length) merged.add(olds[next++]);
+        }
+      }
+      if (!mounted || gen != _generation) return;
+      setState(() {
+        _feed.addAll(merged);
+        _sinceOld = counter;
+        _feedTotal = page.totalElements;
+        _last = page.last;
+        _nextPage++;
+        _error = null;
+      });
+    } catch (e) {
+      if (mounted && gen == _generation) setState(() => _error = e.toString());
+    } finally {
+      if (mounted && gen == _generation) setState(() => _loading = false);
+    }
+    if (mounted && !_last && _error == null && _scroll.hasClients && _scroll.position.maxScrollExtent == 0) {
+      _loadMore();
+    }
+  }
+
   Future<void> _loadMore() async {
+    if (_news) return _loadFeedMore();
     if (_loading || _last) return;
     setState(() => _loading = true);
     final gen = _generation;
@@ -107,6 +192,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
     setState(() {
       _generation++;
       _items.clear();
+      _feed.clear();
+      _feedIds.clear();
+      _sinceOld = 0;
+      _oldTotal = null;
       _nextPage = 0;
       _last = false;
       _loading = false;
@@ -237,6 +326,32 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
+  /// Rejilla del modo Novedades: capítulos sueltos, lo último primero.
+  Widget _feedGrid(AppState state) {
+    final source = widget.entry.source;
+    final client = state.client(_sourceId);
+    return SliverPadding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+      sliver: CoverSliverGrid(
+        itemCount: _feed.length,
+        itemBuilder: (context, i) {
+          final b = _feed[i];
+          return CoverCard(
+            imageUrl: client.bookThumbnailUrl(b.id),
+            headers: client.authHeaders,
+            title: b.seriesTitle,
+            subtitle: b.title,
+            kindIcon: Icons.menu_book_rounded,
+            badge: b.inProgress ? 'En curso' : null,
+            read: b.isRead,
+            progress: b.progressFraction,
+            onTap: () => openBook(context, source, b.id, seriesId: b.seriesId),
+          );
+        },
+      ),
+    );
+  }
+
   // ---- Modo gestión ----
 
   String _plural(int n, String one) => '$n $one${n == 1 ? '' : 's'}';
@@ -333,6 +448,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final state = AppScope.of(context);
     final client = state.client(_sourceId);
     final color = state.sourceColor(_sourceId);
+    final privateLibrary = state.isLibraryPrivate(_sourceId, widget.entry.library.id);
     return PopScope(
       canPop: !_selection.active,
       onPopInvokedWithResult: (didPop, _) => _selection.clear(),
@@ -508,38 +624,62 @@ class _LibraryScreenState extends State<LibraryScreen> {
                         selected: _status.contains(s),
                         onSelected: (_) => _toggleStatus(s),
                       ),
-                    FilterChip(
-                      avatar: const Icon(Icons.star_rounded, size: 16, color: Kofu.gold),
-                      label: const Text('Mis valoradas'),
-                      selected: _rated,
-                      onSelected: (v) => setState(() {
-                        _rated = v;
-                        if (v) _tag = null;
-                      }),
-                    ),
+                    if (privateLibrary)
+                      FilterChip(
+                        avatar: const Icon(Icons.fiber_new_rounded, size: 18, color: Color(0xFF34D399)),
+                        label: const Text('Novedades'),
+                        selected: _news,
+                        onSelected: (v) {
+                          setState(() {
+                            _news = v;
+                            if (v) _tag = null;
+                          });
+                          _reset();
+                        },
+                      )
+                    else
+                      FilterChip(
+                        avatar: const Icon(Icons.star_rounded, size: 16, color: Kofu.gold),
+                        label: const Text('Mis valoradas'),
+                        selected: _rated,
+                        onSelected: (v) => setState(() {
+                          _rated = v;
+                          if (v) _tag = null;
+                        }),
+                      ),
                   ],
                 ),
               ),
               SliverToBoxAdapter(
                 child: TagFilterRow(
                   selected: _tag,
-                  onSelected: (t) => setState(() {
-                    _tag = t;
-                    if (t != null) _rated = false;
-                  }),
+                  onSelected: (t) {
+                    final leaveNews = t != null && _news;
+                    setState(() {
+                      _tag = t;
+                      if (t != null) _rated = false;
+                      if (leaveNews) _news = false;
+                    });
+                    if (leaveNews) _reset();
+                  },
                 ),
               ),
               if (_rated || _tag != null) _localGrid(state),
+              if (_news && _tag == null) _feedGrid(state),
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
                   child: Text(
-                    _loading && _items.isEmpty ? '' : '$_total series · ${_sort.label}',
+                    _news
+                        ? (_loading && _feed.isEmpty ? '' : '$_feedTotal capítulos · lo más nuevo primero')
+                        : _loading && _items.isEmpty
+                        ? ''
+                        : '$_total series · ${_sort.label}',
                     style: const TextStyle(color: Kofu.muted, fontSize: 12),
                   ),
                 ),
               ),
-              if (!_rated && _tag == null)
+              if (!_rated && _tag == null && !_news)
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                   sliver: CoverSliverGrid(
@@ -597,7 +737,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                           )
                         : _loading
                         ? const CircularProgressIndicator()
-                        : _items.isEmpty
+                        : (_news ? _feed.isEmpty : _items.isEmpty)
                         ? const Text('Sin resultados', style: TextStyle(color: Kofu.muted))
                         : const SizedBox.shrink(),
                   ),

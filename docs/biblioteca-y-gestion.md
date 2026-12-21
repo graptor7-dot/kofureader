@@ -31,6 +31,16 @@ Activable desde ajustes/barra; muestra un banner. En PC y en los demás disposit
   tira «REVISADO») solo se ven con el modo gestión activo. Ajustes → «Autores revisados» → «Quitar todas».
   Pref `reviewed:src:series`.
 
+## Modo «Novedades» de la biblioteca (solo bibliotecas privadas)
+En `library_screen.dart`, la pastilla **Novedades** (verde) sustituye a «Mis valoradas» en las bibliotecas marcadas
+como privadas (`isLibraryPrivate`); en las demás sigue «Mis valoradas».
+- Rejilla de **capítulos** (no de series): `KomgaClient.libraryBooks` (`/books`, orden `createdDate,desc`), con carga
+  progresiva. Toca abre el capítulo (`openBook`).
+- **1 de cada 10** es una cosa vieja al azar de la misma biblioteca (`_oldEvery`), aunque esté vista o empezada;
+  se piden con `libraryBooks(page: índice aleatorio, size: 1)`. El azar cambia cada vez que se entra o se refresca.
+- Las pastillas Sin leer / En curso / Leídos **se combinan** con Novedades (filtran los capítulos, también las viejas).
+- Elegir una etiqueta sale del modo Novedades.
+
 ## Búsqueda por tags (`ui/tag_search_screen.dart`, `data/comic_tags.dart`)
 Capítulos por tags de ComicInfo.xml vía KofuSync (`/comics/tags`).
 

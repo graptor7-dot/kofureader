@@ -142,6 +142,23 @@ class KomgaClient {
     return out;
   }
 
+  /// Capítulos de una biblioteca, los añadidos más recientemente primero (modo Novedades de la biblioteca).
+  Future<KomgaPage<KomgaBook>> libraryBooks({
+    required String libraryId,
+    int page = 0,
+    int size = 60,
+    Set<ReadStatus> readStatus = const {},
+  }) async {
+    final json = await _get('/books', {
+      'library_id': libraryId,
+      'page': page,
+      'size': size,
+      'sort': 'createdDate,desc',
+      if (readStatus.isNotEmpty) 'read_status': readStatus.map((s) => s.api).toList(),
+    });
+    return KomgaPage.fromJson(json as Map<String, dynamic>, KomgaBook.fromJson);
+  }
+
   /// "Te toca": siguiente capítulo sin empezar de series que estás leyendo (Komga "on deck").
   Future<List<KomgaBook>> onDeck({int size = 20}) async {
     final json = await _get('/books/ondeck', {'page': 0, 'size': size});
