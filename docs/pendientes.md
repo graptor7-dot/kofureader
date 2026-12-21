@@ -27,6 +27,14 @@
 - Versión web/PWA de KofuReader (también ayudaría en el iPad).
 - Dispositivo Android/Google TV para un modo tele real.
 - Notificaciones de capítulos nuevos: el usuario NO las quiere.
+- **Modo «novedades» para la biblioteca privada de manga** (pedido 2026-12-21, **sin empezar**: el usuario avisará
+  cuando pueda trabajar, el PC está ocupado). Hoy su forma de usarla es: ordenar por añadidas/actualizadas
+  recientemente + filtro «en curso» y «sin leer». Quiere algo más parecido a una web: arriba las novedades,
+  **por capítulo** (no por serie/autor), con alguna cosa vieja intercalada al azar (aunque esté vista o empezada).
+  Solo en esa biblioteca. Por decidir: dónde vive (pestaña/pantalla de la biblioteca o sección del inicio),
+  cuántos capítulos y cada cuánto se renueva el azar.
+- **Cómic americano** (mencionado 2026-12-21, **no empezar**): el usuario va a crear otra biblioteca en Komga para
+  él; primero comprobará qué tal queda tratado como manga. Esperar a que lo diga antes de tocar nada.
 
 ## Cosas que el usuario NO quiere
 Zonas táctiles, filtro nocturno automático, zoom de TV, TTS, novelas en la tele, metadatos más ricos, memoria
